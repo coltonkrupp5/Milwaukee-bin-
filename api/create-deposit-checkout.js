@@ -65,6 +65,12 @@ module.exports = async function handler(req, res) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
+      // Cards only (Apple Pay and Google Pay count as cards), plus Stripe's Link
+      // wallet, so the card can be saved and charged for the rental later.
+      // Klarna, Cash App, Amazon Pay and Affirm can't be charged again, so
+      // they're left out. (Newer Stripe API versions use this name, not
+      // payment_method_types.)
+      allowed_payment_method_types: ['card', 'link'],
       line_items: [{
         quantity: 1,
         price_data: {
