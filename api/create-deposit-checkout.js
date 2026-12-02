@@ -66,7 +66,11 @@ module.exports = async function handler(req, res) {
         price_data: {
           currency: 'usd',
           unit_amount: DEPOSIT_CENTS,
+          // Refundable deposit is not a sale, so mark it nontaxable. This keeps it
+          // tax-free even when automatic tax is turned on for Checkout in Stripe.
+          tax_behavior: 'exclusive',
           product_data: {
+            tax_code: 'txcd_00000000',
             name: 'Refundable reservation deposit',
             description: (order ? order + ', ' : '') + 'drop-off ' + dropDate
           }
