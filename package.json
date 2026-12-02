@@ -1,11 +1,12 @@
 {
   "name": "milwaukee-bin-co",
   "private": true,
-  "description": "Milwaukee Bin Co site with a Stripe Checkout function for the $50 reservation deposit",
+  "description": "Milwaukee Bin Co site with Stripe Checkout for the $50 deposit and a confirmation email on payment",
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
-    "stripe": "^23.0.0"
+    "stripe": "^23.0.0",
+    "nodemailer": "^10.6.2"
   }
 }

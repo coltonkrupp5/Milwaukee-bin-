@@ -46,6 +46,8 @@ module.exports = async function handler(req, res) {
     phone: clean(body.phone, 50),
     order,
     drop_off_date: dropDate,
+    pick_up_date: clean(body.pick_up_date, 100),
+    rental_weeks: clean(body.rental_weeks, 10),
     drop_off_address: clean(body.drop_off_address),
     pick_up_address: clean(body.pick_up_address),
     getting_bins: clean(body.getting_bins, 100),
