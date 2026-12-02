@@ -48,7 +48,7 @@ function bookingDetails(m, email) {
   if (m.rental_weeks) rows.push(['Rental length', m.rental_weeks + ' weeks']);
   if (m.promo_code) rows.push(['Promo code', m.promo_code + ' (discount included in the total below)']);
   rows.push(['Deposit paid', '$50 (refundable)']);
-  if (m.rental_total) rows.push(['Due by your drop-off date', m.rental_total + ' plus sales tax. We’ll email you an invoice to pay online.']);
+  if (m.rental_total) rows.push(['Rest of your rental', m.rental_total + ' plus sales tax, charged to the card you used the day before drop-off. We’ll email you a receipt.']);
 
   return { rows, selfReturn, name: (m.name || '').split(' ')[0] || 'there', to: email };
 }
@@ -139,9 +139,22 @@ module.exports = async function handler(req, res) {
   const email = (session.customer_details && session.customer_details.email) || session.customer_email;
   if (!email) return res.status(200).json({ received: true, skipped: 'no email' });
 
-  // Stripe can send the same event more than once; only email the customer one time.
   const piId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent.id;
   const pi = await stripe.paymentIntents.retrieve(piId);
+
+  // Make the card they just used the default for invoices, so the rental balance
+  // can be charged to it the day before drop-off. Safe to repeat.
+  const customerId = typeof session.customer === 'string' ? session.customer : session.customer && session.customer.id;
+  const pmId = typeof pi.payment_method === 'string' ? pi.payment_method : pi.payment_method && pi.payment_method.id;
+  if (customerId && pmId && pi.setup_future_usage) {
+    try {
+      await stripe.customers.update(customerId, { invoice_settings: { default_payment_method: pmId } });
+    } catch (err) {
+      console.error('Could not set default card:', err && err.message);
+    }
+  }
+
+  // Stripe can send the same event more than once; only email the customer one time.
   if (pi.metadata && pi.metadata.confirmation_email_sent) {
     return res.status(200).json({ received: true, skipped: 'already sent' });
   }

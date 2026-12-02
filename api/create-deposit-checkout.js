@@ -86,8 +86,13 @@ module.exports = async function handler(req, res) {
       billing_address_collection: 'required',
       metadata,
       payment_intent_data: {
+        // Save the card so the rental balance can be charged the day before drop-off.
+        setup_future_usage: 'off_session',
         description: 'Reservation deposit: ' + name + ', ' + dropDate,
         metadata
+      },
+      custom_text: {
+        submit: { message: 'Your card will be saved and charged for the rest of your rental, plus sales tax, the day before drop-off. The $50 deposit is refunded after pick-up.' }
       },
       success_url: returnTo + '/?deposit=paid',
       cancel_url: returnTo + '/?deposit=cancelled'
