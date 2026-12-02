@@ -562,14 +562,18 @@ body{margin:0;background:#1F2023}
 
     var q = calc();
     var parts = f.dropDate.split('-');
-    var dateText = new Date(+parts[0], +parts[1] - 1, +parts[2]).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    var dateOpts = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
+    var dateText = new Date(+parts[0], +parts[1] - 1, +parts[2]).toLocaleDateString('en-US', dateOpts);
+    // Rental runs q.weeks full weeks from drop-off, so pick-up is that many weeks later.
+    var pickText = new Date(+parts[0], +parts[1] - 1, +parts[2] + q.weeks * 7).toLocaleDateString('en-US', dateOpts);
     var payload = {
       _subject: 'New bin reservation: ' + f.name + ' (' + dateText + ')',
       name: f.name, phone: f.phone, email: f.email,
       order: q.title,
       getting_bins: DROP[s.drop - 1].label, returning_bins: PICK[s.pick - 1].label,
       drop_off_address: f.dropAddress || '(picking up in Wauwatosa)',
-      drop_off_date: dateText, pick_up_address: f.pickAddress,
+      drop_off_date: dateText, pick_up_date: pickText, rental_weeks: String(q.weeks),
+      pick_up_address: f.pickAddress,
       breakdown: q.lines.map(function (l) { return l[0] + ': ' + money(l[1]); }).join(' | '),
       rental_total: '$' + q.total
     };
@@ -620,7 +624,7 @@ body{margin:0;background:#1F2023}
     var paid = depositState === 'paid';
     $('mbc-done').querySelector('h1').textContent = paid ? 'Deposit received' : 'Deposit not paid yet';
     $('mbc-done-msg').textContent = paid
-      ? 'Thanks! Your $50 refundable deposit is in, and your bins and date are held. You\u2019ll get a receipt by email, and we\u2019ll be in touch to confirm drop-off.'
+      ? 'Thanks! Your $50 refundable deposit is in, and your bins and date are held. We\u2019ve emailed you a confirmation with your drop-off and pick-up dates.'
       : 'No charge was made. Your reservation request was still sent, so we\u2019ll reach out, or call or text ' + (C.phone || 'us') + ' to finish booking.';
     $('mbc-done-lines').hidden = true;
     show('done');
