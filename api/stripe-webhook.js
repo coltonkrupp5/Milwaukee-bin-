@@ -46,6 +46,7 @@ function bookingDetails(m, email) {
     rows.push(['Pick-up', (m.pick_up_date || 'Date to be confirmed') + (pickAddress ? ' from ' + pickAddress : '')]);
   }
   if (m.rental_weeks) rows.push(['Rental length', m.rental_weeks + ' weeks']);
+  if (m.promo_code) rows.push(['Promo code', m.promo_code + ' (discount included in the total below)']);
   rows.push(['Deposit paid', '$50 (refundable)']);
   if (m.rental_total) rows.push(['Due by your drop-off date', m.rental_total + ' plus sales tax. We’ll email you an invoice to pay online.']);
 

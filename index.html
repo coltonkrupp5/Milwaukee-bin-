@@ -385,6 +385,7 @@ body{margin:0;background:#1F2023}
           <div class="field"><label for="mbc-phone">Phone</label><input type="tel" id="mbc-phone" name="phone" autocomplete="tel"></div>
           <div class="field"><label for="mbc-email">Email</label><input type="email" id="mbc-email" name="email" autocomplete="email"></div>
         </div>
+        <div class="field"><label for="mbc-promo">Promo code <span class="muted" style="font-weight:400">(optional)</span></label><input type="text" id="mbc-promo" name="promo" autocomplete="off" autocapitalize="characters" spellcheck="false"><div id="mbc-promo-msg" aria-live="polite" style="font-size:15px;margin-top:6px"></div></div>
         <div class="err" id="mbc-err" role="alert" hidden></div>
         <button type="submit" class="btn btn-y" style="width:100%" id="mbc-submit">Request reservation</button>
       </form>
@@ -444,6 +445,8 @@ body{margin:0;background:#1F2023}
     { name: '4 bedroom', price: 375, bins: 80, big: 48, small: 32, dollies: '3 dollies' }
   ];
   var EXTRA_BIN = 7, EXTRA_WEEK_PER_BIN = 1, TRIP = 60;
+  // Promo codes: percent off the rental (not the $50 deposit). Match a Stripe coupon with the same code.
+  var PROMOS = { COMPASS10: { percent: 10 } };
   var DROP = [
     { id: 1, label: 'Delivered, within 30 min of Milwaukee' },
     { id: 2, label: 'Delivered, 30+ min away ($60)' },
@@ -454,7 +457,7 @@ body{margin:0;background:#1F2023}
     { id: 2, label: 'Picked up, 30+ min away ($60)' },
     { id: 3, label: 'I\u2019ll return in Wauwatosa' }
   ];
-  var s = { pkg: 1, drop: 1, pick: 1, bins: 0, weeks: 0 };
+  var s = { pkg: 1, drop: 1, pick: 1, bins: 0, weeks: 0, promo: null };
 
   // fill contact placeholders
   root.querySelectorAll('[data-mbc]').forEach(function (el) { el.textContent = C[el.getAttribute('data-mbc')] || ''; });
@@ -506,10 +509,16 @@ body{margin:0;background:#1F2023}
     if (s.bins) lines.push([s.bins + ' extra bins', s.bins * EXTRA_BIN]);
     if (s.weeks) lines.push([s.weeks + ' extra week' + (s.weeks > 1 ? 's' : '') + ' \u00d7 ' + bins + ' bins', s.weeks * bins * EXTRA_WEEK_PER_BIN]);
     var total = lines.reduce(function (a, l) { return a + l[1]; }, 0);
+    if (s.promo && PROMOS[s.promo]) {
+      var off = Math.round(total * PROMOS[s.promo].percent) / 100;
+      lines.push([s.promo + ' (' + PROMOS[s.promo].percent + '% off)', -off]);
+      total = Math.round((total - off) * 100) / 100;
+    }
     return { p: p, bins: bins, weeks: weeks, lines: lines, total: total,
       title: p.name + ', ' + bins + ' bins for ' + weeks + ' weeks' };
   }
-  function money(n) { return n === 0 ? 'Free' : '$' + n; }
+  function usd(n) { var a = Math.abs(n), t = a % 1 ? a.toFixed(2) : String(a); return (n < 0 ? '\u2212$' : '$') + t; }
+  function money(n) { return n === 0 ? 'Free' : usd(n); }
   function drawLines(boxId, lines) {
     var box = $(boxId); box.innerHTML = '';
     lines.forEach(function (l) { var r = el('div', 'row'); r.appendChild(el('span', null, l[0])); r.appendChild(el('strong', null, money(l[1]))); box.appendChild(r); });
@@ -521,14 +530,14 @@ body{margin:0;background:#1F2023}
     });
     $('mbc-xbins').textContent = s.bins; $('mbc-xweeks').textContent = s.weeks;
     var q = calc();
-    $('mbc-total').textContent = '$' + q.total;
-    $('mbc-due').textContent = '$' + q.total;
+    $('mbc-total').textContent = usd(q.total);
+    $('mbc-due').textContent = usd(q.total);
     $('mbc-sum').textContent = q.bins + ' bins for ' + q.weeks + ' weeks';
     drawLines('mbc-lines', q.lines);
     $('mbc-r-title').textContent = q.title;
     drawLines('mbc-r-lines', q.lines);
-    $('mbc-r-total').textContent = '$' + q.total;
-    $('mbc-r-due').textContent = '$' + q.total;
+    $('mbc-r-total').textContent = usd(q.total);
+    $('mbc-r-due').textContent = usd(q.total);
     $('mbc-drop-note').hidden = s.drop !== 3;
   }
 
@@ -546,6 +555,14 @@ body{margin:0;background:#1F2023}
   var today = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   $('mbc-dropDate').min = today;
 
+  $('mbc-promo').addEventListener('input', function () {
+    var code = this.value.trim().toUpperCase().replace(/\s+/g, ''), msg = $('mbc-promo-msg');
+    s.promo = PROMOS[code] ? code : null;
+    msg.textContent = !code ? '' : (s.promo ? '\u2713 ' + PROMOS[code].percent + '% off applied to your rental.' : 'That code isn\u2019t valid.');
+    msg.style.color = s.promo ? 'var(--blue)' : 'var(--gray)';
+    render();
+  });
+
   $('mbc-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = {};
@@ -556,6 +573,8 @@ body{margin:0;background:#1F2023}
     if (!f.name) missing.push('name');
     if (!f.phone) missing.push('phone');
     var err = $('mbc-err');
+    var promoTyped = $('mbc-promo').value.trim();
+    if (promoTyped && !s.promo) { err.textContent = 'That promo code isn\u2019t valid. Clear it or check the spelling.'; err.hidden = false; return; }
     if (missing.length) { err.textContent = 'Add your ' + missing.join(', ') + ' to request a reservation.'; err.hidden = false; return; }
     if (f.dropDate < today) { err.textContent = 'Pick a drop-off date of today or later.'; err.hidden = false; return; }
     err.hidden = true;
@@ -575,13 +594,14 @@ body{margin:0;background:#1F2023}
       drop_off_date: dateText, pick_up_date: pickText, rental_weeks: String(q.weeks),
       pick_up_address: f.pickAddress,
       breakdown: q.lines.map(function (l) { return l[0] + ': ' + money(l[1]); }).join(' | '),
-      rental_total: '$' + q.total
+      rental_total: usd(q.total),
+      promo_code: s.promo || ''
     };
 
     function done() {
       $('mbc-done-msg').textContent = 'Thanks, ' + f.name + '. We\u2019ll contact you at ' + f.phone + ' to confirm your reservation. Your $50 refundable deposit holds your bins and date.';
       var box = $('mbc-done-lines'); box.innerHTML = '';
-      [['Order', q.title], ['Drop-off', f.dropAddress || 'You pick up in Wauwatosa'], ['Date', dateText], ['Due by drop-off date', '$' + q.total]].forEach(function (r) {
+      [['Order', q.title], ['Drop-off', f.dropAddress || 'You pick up in Wauwatosa'], ['Date', dateText], ['Due by drop-off date', usd(q.total)]].forEach(function (r) {
         var row = el('div', 'row'); row.appendChild(el('span', 'muted', r[0])); row.appendChild(el('strong', null, r[1])); box.appendChild(row);
       });
       var dep = $('mbc-deposit');

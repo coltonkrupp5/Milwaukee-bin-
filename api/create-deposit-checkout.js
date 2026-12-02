@@ -48,6 +48,8 @@ module.exports = async function handler(req, res) {
     drop_off_date: dropDate,
     pick_up_date: clean(body.pick_up_date, 100),
     rental_weeks: clean(body.rental_weeks, 10),
+    // Only record codes we actually offer (keep in sync with PROMOS in index.html).
+    promo_code: ['COMPASS10'].includes(clean(body.promo_code, 30).toUpperCase()) ? clean(body.promo_code, 30).toUpperCase() : '',
     drop_off_address: clean(body.drop_off_address),
     pick_up_address: clean(body.pick_up_address),
     getting_bins: clean(body.getting_bins, 100),
